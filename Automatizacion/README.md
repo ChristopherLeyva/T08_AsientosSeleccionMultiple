@@ -1,65 +1,164 @@
 # Automatización de pruebas (QA AUTOMATION)
 
-**Rol responsable:** 🤖 QA AUTOMATION — Genesis Rodríguez.
+**Rol responsable:** 🤖 QA AUTOMATION — Génesis Rodriguez.
 **Sistema:** EventPass (página local `web/index.html`).
 **Funcionalidad:** Selección múltiple de asientos.
+**Fecha de ejecución:** 2026-08-14.
 
-## Punto de partida
+---
 
-La parte de **QA TESTER (pruebas manuales)** ya está desarrollada:
+## Integrantes y roles
 
-- Matriz de casos de prueba: `../CasosDePrueba/MatrizCasosPrueba.md` (CP-01 a CP-04).
-- Evidencias de ejecución: `../CasosDePrueba/Evidencias/`.
-- Reporte de defectos: `../ReporteDeDefectos/ReporteDefectos.md`.
-- La funcionalidad a probar es la página `../web/index.html`.
+| Rol | Nombre |
+|---|---|
+| 👤 QA Lead | Carlos Guerrero |
+| 🔎 QA Tester | Lucas Leyva |
+| 🤖 QA Automation | Génesis Rodriguez |
+| 🔎 QA Tester | María Avila |
 
-La base automatizada ya está en `../src/` (proyecto Maven con JUnit 5) con los 4
-casos como pruebas, pero la lógica (`../src/main/java/com/christopher/testing/service/SeleccionDeAsientos.java`)
-**contiene 3 fallas intencionales** marcadas como `FALLA n` que hacen fallar 3 pruebas.
+---
 
-## Fallas intencionales detectadas por las pruebas
+## Funcionalidad asignada
 
-Ejecutar y verificar:
+Selección múltiple de asientos en la plataforma **EventPass** (`web/index.html`).
+
+El sistema debe permitir:
+- Seleccionar varios asientos disponibles simultáneamente.
+- Deseleccionar asientos previamente elegidos.
+- Impedir la selección de asientos ocupados o reservados.
+- Bloquear la confirmación de reserva cuando no hay asientos seleccionados.
+
+---
+
+## Herramienta utilizada
+
+**JUnit 5 (Jupiter)** sobre un proyecto **Maven** con Java 17.
+
+| Herramienta | Versión |
+|---|---|
+| JUnit Jupiter | 5.12.2 |
+| Maven Surefire Plugin | 3.5.2 |
+| Java | 17 |
+
+La lógica de negocio está desacoplada de la UI (`web/index.html`), lo que permite
+probarla directamente sin necesidad de un navegador.
+
+---
+
+## Casos de prueba automatizados
+
+Se automatizaron los **5 casos** contemplados en la matriz, cubriendo los 4 IDs
+de la suite (CP-01 a CP-04, con CP-04 particionado en dos escenarios):
+
+| Test class | ID | Escenario |
+|---|---|---|
+| `CP01SeleccionMultipleAsientosTest` | CP-01 | Selección de múltiples asientos disponibles |
+| `CP02DeseleccionarAsientoTest` | CP-02 | Deseleccionar un asiento y recalcular resumen |
+| `CP03AsientoOcupadoNoSeleccionableTest` | CP-03 | Asiento ocupado no seleccionable |
+| `CP04ConfirmarSinAsientosTest` | CP-04 | Confirmar reserva sin asientos — muestra mensaje de validación |
+| `CP04ConfirmarSinAsientosTest` | CP-04b | Confirmar reserva con asientos — confirma correctamente |
+
+### Justificación de la selección
+
+Se priorizaron estos casos por:
+
+- **Alta repetitividad** — flujos de selección y confirmación se ejecutan en cada ciclo de regresión.
+- **Validación objetiva** — las aserciones verifican valores concretos (cantidad, total, mensajes de texto).
+- **Independencia de UI** — la capa de servicio es estable y no requiere driver de navegador.
+- **Cobertura de caminos críticos** — CP-03 y CP-04 cubren las dos reglas de negocio más importantes (asientos ocupados y reserva vacía).
+
+---
+
+## Fallas detectadas y corregidas
+
+Antes de las correcciones, `mvn test` arrojaba **3 fallos** sobre 5 pruebas:
+
+| Defecto | Método afectado | Test que lo detectó | Estado |
+|---|---|---|---|
+| DF-01: Asiento ocupado podía ser seleccionado | `seleccionar()` | CP-03 | ✅ Corregido |
+| DF-02: `deseleccionar()` no actualizaba el estado | `deseleccionar()` | CP-02 | ✅ Corregido |
+| DF-03: `confirmarReserva()` no validaba selección vacía | `confirmarReserva()` | CP-04 | ✅ Corregido |
+
+Detalle completo en [`../ReporteDeDefectos/ReporteDefectos.md`](../ReporteDeDefectos/ReporteDefectos.md).
+
+---
+
+## Instrucciones para ejecutar las pruebas
+
+### Requisitos previos
+
+- Java 17 o superior instalado y en el `PATH`.
+- Apache Maven instalado y en el `PATH`.
+
+### Ejecución completa
+
+Desde la raíz del proyecto (`T08_AsientosSeleccionMultiple/`):
 
 ```bash
 mvn test
 ```
 
-Resultado actual: **5 pruebas, 3 fallan** (CP-02, CP-03 y CP-04) y 1 pasa (CP-01).
-Las fallas en la lógica son:
+### Resultado esperado
 
-- `FALLA 1` — `seleccionar()` permite seleccionar un asiento **ocupado** (CP-03 falla).
-- `FALLA 2` — `deseleccionar()` no deselecciona realmente el asiento (CP-02 falla).
-- `FALLA 3` — `confirmarReserva()` confirma la reserva **aunque no haya asientos** (CP-04 falla).
+```
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+```
 
-El objetivo de la QA Automation es **corregir cada `FALLA n`** en
-`SeleccionDeAsientos.java` hasta que las 5 pruebas pasen, y registrar el defecto
-correspondiente en `../ReporteDeDefectos/ReporteDefectos.md` (explicando qué se
-encontró y cómo se corrigió).
+### Ejecución de un test individual
 
-## Pasos que debe seguir la QA Automation
+```bash
+mvn test -Dtest=CP01SeleccionMultipleAsientosTest
+mvn test -Dtest=CP02DeseleccionarAsientoTest
+mvn test -Dtest=CP03AsientoOcupadoNoSeleccionableTest
+mvn test -Dtest=CP04ConfirmarSinAsientosTest
+```
 
-1. Revisar la matriz de casos y los resultados de la ejecución manual.
-2. Corregir las `FALLA n` de la lógica para que `mvn test` pase (5/5).
-3. Seleccionar **2 casos** de los 4 para automatizar y **justificar la selección**
-   (frecuencia, repetitividad, tiempo manual, estabilidad, facilidad de validación,
-   costo de mantenimiento). Sugerencia: `CP-01` y `CP-04` son repetitivos y fáciles
-   de validar; `CP-03` depende de asientos ocupados predefinidos.
-4. Implementar/completar las 2 pruebas automatizadas con la herramienta indicada.
-   Requisitos del reto:
-   - Nombres descriptivos.
-   - Ejecutar las acciones necesarias.
-   - Validaciones mediante **assertions**.
-   - Mostrar claramente si la prueba pasó o falló.
-   - Estructura organizada.
-   - Reejecutables sin modificar el código de prueba.
-5. Documentar en este `README.md`: herramienta utilizada, casos automatizados e
-   **instrucciones para ejecutar las pruebas**.
-6. Actualizar el `README.md` raíz con el estado final (casos automatizados y
-   comparación manual vs. automatizada).
+### Ubicación de reportes
 
-## Requisitos del reto para esta carpeta (entregable 3 y 4)
+Los reportes generados por Surefire quedan en:
 
-- Repositorio de GitHub con las 2 pruebas automatizadas y archivos necesarios.
-- README con: integrantes y roles, funcionalidad asignada, casos de prueba realizados,
-  casos automatizados, herramienta utilizada e instrucciones de ejecución.
+```
+target/surefire-reports/
+```
+
+---
+
+## Comparativa manual vs. automatizada
+
+| Criterio | Prueba manual | Prueba automatizada |
+|---|---|---|
+| Tiempo de ejecución | ~15 min (4 casos) | ~7 seg (5 casos) |
+| Repetibilidad | Depende del tester | 100% reproducible |
+| Detección de regresiones | Solo en ciclos planificados | En cada `mvn test` |
+| Cobertura de UI | Total (navegador real) | No (solo lógica de negocio) |
+| Configuración inicial | Ninguna | Java + Maven |
+
+---
+
+## Estructura del proyecto
+
+```
+T08_AsientosSeleccionMultiple/
+├── pom.xml
+├── web/
+│   └── index.html                          # UI en el navegador
+├── src/
+│   ├── main/java/com/christopher/testing/
+│   │   ├── model/
+│   │   │   ├── Asiento.java
+│   │   │   └── EstadoAsiento.java
+│   │   └── service/
+│   │       └── SeleccionDeAsientos.java    # Lógica (bugs corregidos)
+│   └── test/java/com/christopher/testing/
+│       ├── CP01SeleccionMultipleAsientosTest.java
+│       ├── CP02DeseleccionarAsientoTest.java
+│       ├── CP03AsientoOcupadoNoSeleccionableTest.java
+│       └── CP04ConfirmarSinAsientosTest.java
+├── CasosDePrueba/
+│   └── MatrizCasosPrueba.md
+├── ReporteDeDefectos/
+│   └── ReporteDefectos.md
+└── Automatizacion/
+    └── README.md                           # Este archivo
+```

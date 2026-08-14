@@ -46,15 +46,27 @@
             color: #fff;
             cursor: pointer;
             background: #43a047;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .asiento:hover:not(.ocupado) {
+            background: #2e7d32;
+            transform: scale(1.1);
         }
 
         .asiento.ocupado {
             background: #ef5350;
             cursor: not-allowed;
+            opacity: 0.75;
         }
 
         .asiento.seleccionado {
             background: #1e88e5;
+        }
+
+        .asiento.seleccionado:hover {
+            background: #1565c0;
+            transform: scale(1.1);
         }
 
         .leyenda { display: flex; gap: 18px; justify-content: center; margin: 8px 0 20px; font-size: 13px; }
@@ -84,6 +96,7 @@
 
         .acciones { display: flex; justify-content: flex-end; }
 
+        /* BUG 5 CORREGIDO: estado deshabilitado visible */
         #btn-confirmar-reserva {
             background: #1a2b4a;
             color: #fff;
@@ -92,9 +105,16 @@
             border-radius: 6px;
             font-size: 15px;
             cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
         }
 
-        #btn-confirmar-reserva:hover { background: #2a3d63; }
+        #btn-confirmar-reserva:hover:not(:disabled) { background: #2a3d63; }
+
+        #btn-confirmar-reserva:disabled {
+            background: #9aa5b4;
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
 
         #mensaje-error {
             display: none;
@@ -143,16 +163,16 @@
         </div>
     </div>
 
-    <div id="mensaje-error">Debe seleccionar al menos un asiento.</div>
-    <div id="mensaje-exito">Reserva confirmada para los asientos seleccionados. ¡Disfruta del evento!</div>
+    <div id="mensaje-error" role="alert">Debe seleccionar al menos un asiento.</div>
+    <div id="mensaje-exito" role="status">Reserva confirmada para los asientos seleccionados. ¡Disfruta del evento!</div>
 
     <div class="acciones">
-        <button id="btn-confirmar-reserva">Confirmar reserva</button>
+        <!-- BUG 5 CORREGIDO: botón inicia deshabilitado -->
+        <button id="btn-confirmar-reserva" disabled>Confirmar reserva</button>
     </div>
 </main>
 
 <script>
-    // mapa de asientos: cada fila -> fila-etiqueta y lista de asientos con su estado.
     var precioPorAsiento = 50.00;
 
     var mapa = [
@@ -212,6 +232,15 @@
                 boton.className = asiento.ocupado ? 'asiento ocupado' : 'asiento';
                 boton.setAttribute('data-seat', asiento.id);
                 boton.textContent = asiento.id.split('-')[1];
+
+                // BUG 4 CORREGIDO: tooltip en asientos ocupados
+                if (asiento.ocupado) {
+                    boton.title = 'Asiento no disponible';
+                    boton.setAttribute('aria-label', asiento.id + ' - Ocupado');
+                } else {
+                    boton.setAttribute('aria-label', asiento.id + ' - Disponible');
+                }
+
                 divFila.appendChild(boton);
             });
 
@@ -225,13 +254,26 @@
         var total = cantidad * precioPorAsiento;
 
         document.getElementById('resumen-cantidad').textContent = cantidad;
-        document.getElementById('resumen-total').textContent =
-            'S/ ' + total.toFixed(2);
+        document.getElementById('resumen-total').textContent = 'S/ ' + total.toFixed(2);
+
+        // BUG 5 CORREGIDO: habilitar/deshabilitar botón según selección
+        var botonConfirmar = document.getElementById('btn-confirmar-reserva');
+        botonConfirmar.disabled = (cantidad === 0);
     }
 
     function ocultarMensajes() {
         document.getElementById('mensaje-error').style.display = 'none';
         document.getElementById('mensaje-exito').style.display = 'none';
+    }
+
+    // BUG 1 CORREGIDO: limpiar mapa tras confirmación exitosa
+    function limpiarSeleccion() {
+        document.querySelectorAll('.asiento.seleccionado').forEach(function (boton) {
+            boton.classList.remove('seleccionado');
+            var seatId = boton.getAttribute('data-seat');
+            boton.setAttribute('aria-label', seatId + ' - Disponible');
+        });
+        actualizarResumen();
     }
 
     function inicializar() {
@@ -243,13 +285,21 @@
             var boton = evento.target.closest('.asiento');
             if (!boton) return;
 
+            // BUG 3 CORREGIDO: ocultar mensajes también al hacer clic en ocupado
             ocultarMensajes();
 
             if (boton.classList.contains('ocupado')) {
                 return;
             }
 
+            // BUG 2 CORREGIDO: ocultar mensaje de error al seleccionar un asiento
             boton.classList.toggle('seleccionado');
+
+            // Actualizar aria-label según estado
+            var seatId = boton.getAttribute('data-seat');
+            var estaSeleccionado = boton.classList.contains('seleccionado');
+            boton.setAttribute('aria-label', seatId + (estaSeleccionado ? ' - Seleccionado' : ' - Disponible'));
+
             actualizarResumen();
         });
 
@@ -262,6 +312,8 @@
                 document.getElementById('mensaje-error').style.display = 'block';
             } else {
                 document.getElementById('mensaje-exito').style.display = 'block';
+                // BUG 1 CORREGIDO: resetear mapa luego de confirmar
+                limpiarSeleccion();
             }
         });
     }

@@ -43,11 +43,11 @@ public class SeleccionDeAsientos {
 
     /**
      * Selecciona o deselecciona un asiento. Retorna true si la acción se realizó.
+     * Solo permite seleccionar asientos disponibles (no ocupados ni reservados).
      */
     public boolean seleccionar(String idAsiento) {
         Asiento asiento = asientos.get(idAsiento);
-        // FALLA 1: no se valida si el asiento está ocupado; se permite seleccionarlo.
-        if (asiento == null) {
+        if (asiento == null || !asiento.estaDisponible()) {
             return false;
         }
         asiento.setSeleccionado(!asiento.isSeleccionado());
@@ -59,7 +59,7 @@ public class SeleccionDeAsientos {
         if (asiento == null) {
             return false;
         }
-        // FALLA 2: no se deselecciona realmente el asiento.
+        asiento.setSeleccionado(false);
         return true;
     }
 
@@ -92,7 +92,9 @@ public class SeleccionDeAsientos {
      * un error si no hay asientos seleccionados, o un texto de éxito.
      */
     public String confirmarReserva() {
-        // FALLA 3: se confirma la reserva aunque no haya asientos seleccionados.
+        if (cantidadSeleccionada() == 0) {
+            return MENSAJE_SIN_ASIENTOS;
+        }
         return "Reserva confirmada para " + cantidadSeleccionada() + " asiento(s). Total: S/ " + totalSeleccion();
     }
 }
