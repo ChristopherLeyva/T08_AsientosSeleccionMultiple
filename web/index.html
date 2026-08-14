@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventPass - Selección múltiple de asientos</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f6f9;
+            color: #222;
+            min-height: 100vh;
+        }
+
+        main { max-width: 900px; margin: 0 auto; padding: 24px; }
+
+        h1 { font-size: 22px; margin-bottom: 4px; color: #1a2b4a; }
+        .subtitulo { color: #666; font-size: 14px; margin-bottom: 18px; }
+
+        .escenario {
+            text-align: center;
+            background: #e5e9f0;
+            color: #557;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            letter-spacing: 4px;
+        }
+
+        .mapa-asientos { margin-bottom: 24px; }
+
+        .fila { display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+
+        .fila-etiqueta { width: 46px; text-align: right; padding-right: 10px; font-size: 12px; color: #556; }
+
+        .asiento {
+            width: 34px;
+            height: 34px;
+            margin: 2px;
+            border: none;
+            border-radius: 6px 6px 10px 10px;
+            font-size: 11px;
+            color: #fff;
+            cursor: pointer;
+            background: #43a047;
+        }
+
+        .asiento.ocupado {
+            background: #ef5350;
+            cursor: not-allowed;
+        }
+
+        .asiento.seleccionado {
+            background: #1e88e5;
+        }
+
+        .leyenda { display: flex; gap: 18px; justify-content: center; margin: 8px 0 20px; font-size: 13px; }
+        .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+        .cuadrito { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+        .c-verde { background: #43a047; }
+        .c-rojo { background: #ef5350; }
+        .c-azul { background: #1e88e5; }
+
+        .resumen {
+            background: #fff;
+            border: 1px solid #dfe3ea;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .resumen h2 { font-size: 15px; margin-bottom: 4px; }
+
+        #resumen-cantidad { font-size: 18px; font-weight: bold; color: #1a2b4a; }
+        #resumen-total { font-size: 18px; font-weight: bold; color: #1a2b4a; }
+
+        .acciones { display: flex; justify-content: flex-end; }
+
+        #btn-confirmar-reserva {
+            background: #1a2b4a;
+            color: #fff;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        #btn-confirmar-reserva:hover { background: #2a3d63; }
+
+        #mensaje-error {
+            display: none;
+            background: #fdecea;
+            border: 1px solid #ef9a9a;
+            color: #b71c1c;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 14px;
+        }
+
+        #mensaje-exito {
+            display: none;
+            background: #e8f5e9;
+            border: 1px solid #a5d6a7;
+            color: #1b5e20;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>EventPass</h1>
+    <p class="subtitulo">Selección múltiple de asientos - Concierto "Noche de Estrellas"</p>
+
+    <div class="escenario">ESCENARIO</div>
+
+    <div class="mapa-asientos" id="mapa-asientos"></div>
+
+    <div class="leyenda">
+        <span><span class="cuadrito c-verde"></span> Disponible</span>
+        <span><span class="cuadrito c-rojo"></span> Ocupado</span>
+        <span><span class="cuadrito c-azul"></span> Seleccionado</span>
+    </div>
+
+    <div class="resumen">
+        <div>
+            <h2>Asientos seleccionados</h2>
+            <div id="resumen-cantidad">0</div>
+        </div>
+        <div>
+            <h2>Total a pagar</h2>
+            <div id="resumen-total">S/ 0.00</div>
+        </div>
+    </div>
+
+    <div id="mensaje-error">Debe seleccionar al menos un asiento.</div>
+    <div id="mensaje-exito">Reserva confirmada para los asientos seleccionados. ¡Disfruta del evento!</div>
+
+    <div class="acciones">
+        <button id="btn-confirmar-reserva">Confirmar reserva</button>
+    </div>
+</main>
+
+<script>
+    // mapa de asientos: cada fila -> fila-etiqueta y lista de asientos con su estado.
+    var precioPorAsiento = 50.00;
+
+    var mapa = [
+        { fila: 'F1', asientos: [
+            { id: 'F1-A1', ocupado: false }, { id: 'F1-A2', ocupado: false },
+            { id: 'F1-A3', ocupado: true  }, { id: 'F1-A4', ocupado: false },
+            { id: 'F1-A5', ocupado: false }, { id: 'F1-A6', ocupado: false }
+        ]},
+        { fila: 'F2', asientos: [
+            { id: 'F2-A1', ocupado: false }, { id: 'F2-A2', ocupado: false },
+            { id: 'F2-A3', ocupado: false }, { id: 'F2-A4', ocupado: true  },
+            { id: 'F2-A5', ocupado: false }, { id: 'F2-A6', ocupado: false }
+        ]},
+        { fila: 'F3', asientos: [
+            { id: 'F3-A1', ocupado: false }, { id: 'F3-A2', ocupado: false },
+            { id: 'F3-A3', ocupado: false }, { id: 'F3-A4', ocupado: false },
+            { id: 'F3-A5', ocupado: false }, { id: 'F3-A6', ocupado: false }
+        ]},
+        { fila: 'F4', asientos: [
+            { id: 'F4-A1', ocupado: false }, { id: 'F4-A2', ocupado: true  },
+            { id: 'F4-A3', ocupado: true  }, { id: 'F4-A4', ocupado: false },
+            { id: 'F4-A5', ocupado: false }, { id: 'F4-A6', ocupado: false }
+        ]},
+        { fila: 'F5', asientos: [
+            { id: 'F5-A1', ocupado: false }, { id: 'F5-A2', ocupado: false },
+            { id: 'F5-A3', ocupado: false }, { id: 'F5-A4', ocupado: true  },
+            { id: 'F5-A5', ocupado: false }, { id: 'F5-A6', ocupado: false }
+        ]},
+        { fila: 'F6', asientos: [
+            { id: 'F6-A1', ocupado: false }, { id: 'F6-A2', ocupado: false },
+            { id: 'F6-A3', ocupado: false }, { id: 'F6-A4', ocupado: false },
+            { id: 'F6-A5', ocupado: false }, { id: 'F6-A6', ocupado: true  }
+        ]},
+        { fila: 'F7', asientos: [
+            { id: 'F7-A1', ocupado: true  }, { id: 'F7-A2', ocupado: false },
+            { id: 'F7-A3', ocupado: false }, { id: 'F7-A4', ocupado: false },
+            { id: 'F7-A5', ocupado: false }, { id: 'F7-A6', ocupado: false }
+        ]}
+    ];
+
+    function construirMapa() {
+        var contenedor = document.getElementById('mapa-asientos');
+        contenedor.innerHTML = '';
+
+        mapa.forEach(function (fila) {
+            var divFila = document.createElement('div');
+            divFila.className = 'fila';
+
+            var etiqueta = document.createElement('span');
+            etiqueta.className = 'fila-etiqueta';
+            etiqueta.textContent = 'Fila ' + fila.fila;
+            divFila.appendChild(etiqueta);
+
+            fila.asientos.forEach(function (asiento) {
+                var boton = document.createElement('button');
+                boton.type = 'button';
+                boton.className = asiento.ocupado ? 'asiento ocupado' : 'asiento';
+                boton.setAttribute('data-seat', asiento.id);
+                boton.textContent = asiento.id.split('-')[1];
+                divFila.appendChild(boton);
+            });
+
+            contenedor.appendChild(divFila);
+        });
+    }
+
+    function actualizarResumen() {
+        var seleccionados = document.querySelectorAll('.asiento.seleccionado');
+        var cantidad = seleccionados.length;
+        var total = cantidad * precioPorAsiento;
+
+        document.getElementById('resumen-cantidad').textContent = cantidad;
+        document.getElementById('resumen-total').textContent =
+            'S/ ' + total.toFixed(2);
+    }
+
+    function ocultarMensajes() {
+        document.getElementById('mensaje-error').style.display = 'none';
+        document.getElementById('mensaje-exito').style.display = 'none';
+    }
+
+    function inicializar() {
+        construirMapa();
+        actualizarResumen();
+
+        var mapaAsientos = document.getElementById('mapa-asientos');
+        mapaAsientos.addEventListener('click', function (evento) {
+            var boton = evento.target.closest('.asiento');
+            if (!boton) return;
+
+            ocultarMensajes();
+
+            if (boton.classList.contains('ocupado')) {
+                return;
+            }
+
+            boton.classList.toggle('seleccionado');
+            actualizarResumen();
+        });
+
+        var botonConfirmar = document.getElementById('btn-confirmar-reserva');
+        botonConfirmar.addEventListener('click', function () {
+            ocultarMensajes();
+            var cantidad = document.querySelectorAll('.asiento.seleccionado').length;
+
+            if (cantidad === 0) {
+                document.getElementById('mensaje-error').style.display = 'block';
+            } else {
+                document.getElementById('mensaje-exito').style.display = 'block';
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', inicializar);
+</script>
+</body>
+</html>
